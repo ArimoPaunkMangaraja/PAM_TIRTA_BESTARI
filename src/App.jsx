@@ -21,7 +21,7 @@ export default function App() {
   const [fPgl, setFPgl] = useState({ nama: '', jabatan: '', no_hp: '', pin_akses: '' });
   const [editPglId, setEditPglId] = useState(null);
   const [fHnr, setFHnr] = useState({ pengelola_id: '', bulan_tahun: 'Januari 2027', jenis_honor: 'Honor Tetap', nominal_honor: 0, keterangan: '' });
-  const [fKas, setFKas] = useState({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', nominal: 0 });
+    const [fKas, setFKas] = useState({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', jumlah: 1, harga_satuan: 0 });
 
   useEffect(() => { muatData(); }, []);
 
@@ -129,10 +129,14 @@ export default function App() {
     muatData(); alert('Honor tersimpan!');
   };
 
-  const addKas = async (e) => {
+   const addKas = async (e) => {
     e.preventDefault();
-    await supabase.from('kas_pam').insert([{ ...fKas, nominal: Number(fKas.nominal) }]);
-    setFKas({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', nominal: 0 });
+    const jml = Number(fKas.jumlah) || 1;
+    const hrg = Number(fKas.harga_satuan) || 0;
+    const total = jml * hrg;
+    const ketLengkap = `${fKas.keterangan} (${jml} x ${rp(hrg)})`;
+    await supabase.from('kas_pam').insert([{ jenis: fKas.jenis, kategori: fKas.kategori, keterangan: ketLengkap, nominal: total }]);
+    setFKas({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', jumlah: 1, harga_satuan: 0 });
     muatData();
   };
 
@@ -333,12 +337,16 @@ export default function App() {
           ))
         )
       ),
-      tab === 'kas' && el('div', { className: 'space-y-4' },
+            tab === 'kas' && el('div', { className: 'space-y-4' },
         role === 'admin' && el('form', { onSubmit: addKas, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Catat Transaksi Kas'),
+          el('h2', { className: 'font-bold' }, 'Catat Transaksi Kas (Pemasukan / Pengeluaran)'),
           el('select', { value: fKas.jenis, onChange: e => setFKas({ ...fKas, jenis: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Pengeluaran' }, 'Pengeluaran'), el('option', { value: 'Pemasukan' }, 'Pemasukan')),
-          el('input', { placeholder: 'Keterangan', required: true, value: fKas.keterangan, onChange: e => setFKas({ ...fKas, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { type: 'number', placeholder: 'Nominal Rp', required: true, value: fKas.nominal || '', onChange: e => setFKas({ ...fKas, nominal: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { placeholder: 'Keterangan barang / transaksi (mis: Pipa PVC 1 dim)', required: true, value: fKas.keterangan, onChange: e => setFKas({ ...fKas, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('div', { className: 'grid grid-cols-2 gap-2' },
+            el('input', { type: 'number', min: 1, placeholder: 'Jumlah (Qty)', required: true, value: fKas.jumlah || '', onChange: e => setFKas({ ...fKas, jumlah: e.target.value }), className: 'border rounded p-2' }),
+            el('input', { type: 'number', placeholder: 'Harga Satuan (Rp)', required: true, value: fKas.harga_satuan || '', onChange: e => setFKas({ ...fKas, harga_satuan: e.target.value }), className: 'border rounded p-2' })
+          ),
+          el('p', { className: 'text-right font-bold text-sky-700 text-xs' }, `Total Otomatis: ${rp((Number(fKas.jumlah) || 0) * (Number(fKas.harga_satuan) || 0))}`),
           el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full font-semibold' }, 'Simpan Kas')
         ),
         el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
