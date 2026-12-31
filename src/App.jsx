@@ -360,10 +360,11 @@ export default function App() {
           el('label', { className: 'block text-xs font-semibold mb-1' }, 'Nama PAM'),
           el('input', { required: true, value: config.nama_pam, onChange: e => setConfig({ ...config, nama_pam: e.target.value }), className: 'border rounded p-2 w-full' })
         ),
+        el('div', null,
+          el('label', { className: 'block text-xs font-semibold mb-1' }, 'Alamat Lengkap PAM'),
+          el('input', { required: true, value: config.alamat_pam, onChange: e => setConfig({ ...config, alamat_pam: e.target.value }), className: 'border rounded p-2 w-full' })
+        ),
         el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Pengaturan')
-      )
-    )
-  );
       )
     )
   );
