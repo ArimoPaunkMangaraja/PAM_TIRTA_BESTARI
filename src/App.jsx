@@ -14,28 +14,32 @@ export default function App() {
   const [pengelola, setPengelola] = useState([]);
   const [honor, setHonor] = useState([]);
   const [kas, setKas] = useState([]);
+  const [config, setConfig] = useState({ logo_data: '', nama_pam: 'PAM "TIRTA BESTARI"', alamat_pam: 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275' });
 
   const [fPlg, setFPlg] = useState({ no_pelanggan: '', nama: '', alamat: 'Dusun III Desa Gonting Malaha', no_hp: '', meter_awal: 0, biaya_pasang_baru: 0, status_pasang: 'Lunas' });
   const [fTgh, setFTgh] = useState({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, biaya_tambahan: 0, ket_biaya_tambahan: '' });
   const [fPgl, setFPgl] = useState({ nama: '', jabatan: '', no_hp: '', pin_akses: '' });
+  const [editPglId, setEditPglId] = useState(null);
   const [fHnr, setFHnr] = useState({ pengelola_id: '', bulan_tahun: 'Januari 2027', jenis_honor: 'Honor Tetap', nominal_honor: 0, keterangan: '' });
   const [fKas, setFKas] = useState({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', nominal: 0 });
 
   useEffect(() => { muatData(); }, []);
 
   async function muatData() {
-    const [p, t, pg, h, k] = await Promise.all([
+    const [p, t, pg, h, k, cfg] = await Promise.all([
       supabase.from('pelanggan').select('*').order('no_pelanggan'),
       supabase.from('tagihan').select('*, pelanggan(nama, no_pelanggan, alamat, no_hp)').order('created_at', { ascending: false }),
       supabase.from('pengelola').select('*').order('created_at'),
       supabase.from('honor_pengelola').select('*, pengelola(nama, jabatan)').order('created_at', { ascending: false }),
-      supabase.from('kas_pam').select('*').order('tanggal', { ascending: false })
+      supabase.from('kas_pam').select('*').order('tanggal', { ascending: false }),
+      supabase.from('pengaturan_pam').select('*').eq('id', 1).single()
     ]);
     if (p.data) setPelanggan(p.data);
     if (t.data) setTagihan(t.data);
     if (pg.data) setPengelola(pg.data);
     if (h.data) setHonor(h.data);
     if (k.data) setKas(k.data);
+    if (cfg.data) setConfig(cfg.data);
   }
 
   const rp = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n || 0);
@@ -66,6 +70,12 @@ export default function App() {
     muatData(); alert('Pelanggan tersimpan!');
   };
 
+  const hapusPlg = async (p) => {
+    if (!window.confirm(`Hapus pelanggan ${p.nama}?`)) return;
+    await supabase.from('pelanggan').delete().eq('id', p.id);
+    muatData();
+  };
+
   const pilihPlg = (id) => {
     const p = pelanggan.find(x => x.id === id);
     const last = tagihan.find(x => x.pelanggan_id === id);
@@ -76,22 +86,37 @@ export default function App() {
   const addTgh = async (e) => {
     e.preventDefault();
     if (Number(fTgh.meter_kini) < Number(fTgh.meter_lalu)) return alert('Meter kini lebih kecil dari meter lalu!');
-    const { error } = await supabase.from('tagihan').insert([{ ...fTgh, meter_lalu: Number(fTgh.meter_lalu), meter_kini: Number(fTgh.meter_kini), biaya_tambahan: Number(fTgh.biaya_tambahan) }]);
+    const plg = pelanggan.find(x => x.id === fTgh.pelanggan_id);
+    const { data, error } = await supabase.from('tagihan').insert([{ ...fTgh, meter_lalu: Number(fTgh.meter_lalu), meter_kini: Number(fTgh.meter_kini), biaya_tambahan: Number(fTgh.biaya_tambahan) }]).select().single();
     if (error) return alert(error.message);
+    if (data) {
+      await supabase.from('kas_pam').insert([{ jenis: 'Pemasukan', kategori: 'Tagihan Air', keterangan: `Tagihan Air ${fTgh.bulan_tahun} - ${plg?.nama} (${plg?.no_pelanggan})`, nominal: data.total_tagihan }]);
+    }
     setFTgh({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, biaya_tambahan: 0, ket_biaya_tambahan: '' });
-    muatData(); alert('Tagihan tersimpan!');
+    muatData(); alert('Tagihan tersimpan & otomatis masuk Buku Kas!');
   };
 
   const lunasi = async (t) => {
     await supabase.from('tagihan').update({ status_bayar: 'Lunas', tanggal_bayar: new Date().toISOString() }).eq('id', t.id);
-    await supabase.from('kas_pam').insert([{ jenis: 'Pemasukan', kategori: 'Tagihan Air', keterangan: `Air ${t.bulan_tahun} - ${t.pelanggan?.nama}`, nominal: t.total_tagihan }]);
     muatData();
   };
 
-  const addPgl = async (e) => {
+  const simpanPgl = async (e) => {
     e.preventDefault();
-    await supabase.from('pengelola').insert([fPgl]);
+    if (editPglId) {
+      await supabase.from('pengelola').update(fPgl).eq('id', editPglId);
+      setEditPglId(null);
+    } else {
+      await supabase.from('pengelola').insert([fPgl]);
+    }
     setFPgl({ nama: '', jabatan: '', no_hp: '', pin_akses: '' });
+    muatData();
+  };
+
+  const hapusPgl = async (pg) => {
+    if (pengelola.length <= 1) return alert('Minimal harus tersisa 1 pengurus aktif!');
+    if (!window.confirm(`Hapus pengurus ${pg.nama}?`)) return;
+    await supabase.from('pengelola').delete().eq('id', pg.id);
     muatData();
   };
 
@@ -111,21 +136,52 @@ export default function App() {
     muatData();
   };
 
-  const el = React.createElement;
+  const uploadLogo = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const max = 200;
+        const scale = max / Math.max(img.width, img.height);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        setConfig({ ...config, logo_data: canvas.toDataURL('image/png', 0.85) });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const simpanPengaturan = async (e) => {
+    e.preventDefault();
+    await supabase.from('pengaturan_pam').upsert({ id: 1, logo_data: config.logo_data, nama_pam: config.nama_pam, alamat_pam: config.alamat_pam });
+    alert('Pengaturan Logo, Nama & Alamat PAM tersimpan!');
+  };
+
+const el = React.createElement;
+  const renderLogo = (cls = 'w-14 h-14 mx-auto mb-2 object-contain') =>
+    config.logo_data
+      ? el('img', { src: config.logo_data, alt: 'Logo PAM', className: cls })
+      : el('div', { className: 'w-14 h-14 mx-auto mb-2 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-lg border border-sky-300' }, 'TB');
 
   if (!role) {
     return el('div', { className: 'min-h-screen flex items-center justify-center p-4 bg-sky-900' },
       el('div', { className: 'bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4' },
         el('div', { className: 'text-center' },
-          el('h1', { className: 'text-xl font-bold text-sky-900' }, 'PAM "TIRTA BESTARI"'),
-          el('p', { className: 'text-xs text-slate-500' }, 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275')
+          renderLogo('w-16 h-16 mx-auto mb-2 object-contain'),
+          el('h1', { className: 'text-xl font-bold text-sky-900' }, config.nama_pam),
+          el('p', { className: 'text-xs text-slate-500' }, config.alamat_pam)
         ),
         el('div', { className: 'flex bg-slate-100 p-1 rounded-lg text-sm' },
           el('button', { type: 'button', onClick: () => setLoginMode('warga'), className: `flex-1 py-2 rounded-md font-medium ${loginMode === 'warga' ? 'bg-white shadow text-sky-700' : ''}` }, 'Warga (No HP)'),
           el('button', { type: 'button', onClick: () => setLoginMode('admin'), className: `flex-1 py-2 rounded-md font-medium ${loginMode === 'admin' ? 'bg-white shadow text-sky-700' : ''}` }, 'Pengelola (PIN)')
         ),
         el('form', { onSubmit: prosesLogin, className: 'space-y-3' },
-          el('input', { type: loginMode === 'warga' ? 'text' : 'password', required: true, value: loginVal, onChange: e => setLoginVal(e.target.value), placeholder: loginMode === 'warga' ? 'Masukkan No HP Terdaftar (081200001111)' : 'Masukkan PIN Pengelola (123456)', className: 'w-full border rounded-lg px-3 py-2.5 text-sm' }),
+          el('input', { type: loginMode === 'warga' ? 'text' : 'password', required: true, value: loginVal, onChange: e => setLoginVal(e.target.value), placeholder: loginMode === 'warga' ? 'Masukkan No HP Terdaftar' : 'Masukkan PIN Pengelola', className: 'w-full border rounded-lg px-3 py-2.5 text-sm' }),
           el('button', { type: 'submit', className: 'w-full bg-sky-700 text-white py-2.5 rounded-lg font-semibold text-sm' }, 'Masuk Aplikasi')
         )
       )
@@ -140,8 +196,9 @@ export default function App() {
       ),
       el('div', { className: 'bg-white p-6 rounded-lg shadow max-w-md w-full border text-sm space-y-2' },
         el('div', { className: 'text-center border-b pb-3' },
-          el('h2', { className: 'font-bold text-lg' }, 'PAM "TIRTA BESTARI"'),
-          el('p', { className: 'text-xs text-slate-500' }, 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275'),
+          renderLogo('w-12 h-12 mx-auto mb-1 object-contain'),
+          el('h2', { className: 'font-bold text-lg' }, config.nama_pam),
+          el('p', { className: 'text-xs text-slate-500' }, config.alamat_pam),
           el('p', { className: 'font-semibold mt-1' }, 'STRUK PEMAKAIAN AIR')
         ),
         el('p', null, `No / Nama: ${struk.pelanggan?.no_pelanggan} - ${struk.pelanggan?.nama}`),
@@ -157,14 +214,17 @@ export default function App() {
 
   const tabs = role === 'warga'
     ? [['tagihan', 'Tagihan Saya'], ['kas', 'Transparansi Kas & Biaya'], ['honor', 'Pengelola & Honor']]
-    : [['meter', 'Catat Meter'], ['pelanggan', 'Pelanggan & Pasang Baru'], ['honor', 'Pengelola & Honor'], ['kas', 'Buku Kas']];
+    : [['meter', 'Catat Meter'], ['pelanggan', 'Pelanggan & Pasang Baru'], ['honor', 'Pengelola & Honor'], ['kas', 'Buku Kas'], ['pengaturan', 'Pengaturan PAM']];
 
   return el('div', { className: 'min-h-screen pb-10' },
     el('header', { className: 'bg-sky-800 text-white p-4' },
-      el('div', { className: 'max-w-4xl mx-auto flex justify-between items-center' },
-        el('div', null,
-          el('h1', { className: 'font-bold text-lg' }, 'PAM "TIRTA BESTARI"'),
-          el('p', { className: 'text-xs text-sky-200' }, `Dusun III Desa Gonting Malaha • ${user.nama}`)
+      el('div', { className: 'max-w-4xl mx-auto flex justify-between items-center gap-2' },
+        el('div', { className: 'flex items-center gap-3' },
+          config.logo_data ? el('img', { src: config.logo_data, className: 'w-10 h-10 rounded bg-white p-1 object-contain' }) : null,
+          el('div', null,
+            el('h1', { className: 'font-bold text-base md:text-lg' }, config.nama_pam),
+            el('p', { className: 'text-xs text-sky-200' }, `${config.alamat_pam} • ${user.nama}`)
+          )
         ),
         el('div', { className: 'no-print flex gap-2' },
           el('button', { onClick: () => window.print(), className: 'bg-sky-700 px-3 py-1.5 rounded text-xs' }, 'Cetak'),
@@ -199,7 +259,7 @@ export default function App() {
           ),
           el('input', { type: 'number', placeholder: 'Biaya Tambahan Rp (Opsional)', value: fTgh.biaya_tambahan || '', onChange: e => setFTgh({ ...fTgh, biaya_tambahan: e.target.value }), className: 'border rounded p-2 w-full' }),
           el('input', { placeholder: 'Keterangan biaya tambahan', value: fTgh.ket_biaya_tambahan, onChange: e => setFTgh({ ...fTgh, ket_biaya_tambahan: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded w-full font-semibold' }, 'Simpan Tagihan')
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded w-full font-semibold' }, 'Simpan Tagihan (Otomatis Masuk Kas)')
         ),
         el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
           el('h2', { className: 'font-bold' }, 'Daftar Tagihan'),
@@ -215,68 +275,3 @@ export default function App() {
       ),
       tab === 'pelanggan' && el('div', { className: 'space-y-4' },
         el('form', { onSubmit: addPlg, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Tambah Pelanggan & Biaya Pasang Baru Manual'),
-          el('input', { placeholder: 'No Pelanggan (TB-002)', required: true, value: fPlg.no_pelanggan, onChange: e => setFPlg({ ...fPlg, no_pelanggan: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { placeholder: 'Nama Warga', required: true, value: fPlg.nama, onChange: e => setFPlg({ ...fPlg, nama: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { placeholder: 'No HP (Login Warga)', required: true, value: fPlg.no_hp, onChange: e => setFPlg({ ...fPlg, no_hp: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { type: 'number', placeholder: 'Meter Awal', value: fPlg.meter_awal || '', onChange: e => setFPlg({ ...fPlg, meter_awal: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { type: 'number', placeholder: 'Biaya Pasang Baru (Rp)', value: fPlg.biaya_pasang_baru || '', onChange: e => setFPlg({ ...fPlg, biaya_pasang_baru: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('select', { value: fPlg.status_pasang, onChange: e => setFPlg({ ...fPlg, status_pasang: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Lunas' }, 'Pasang Baru: Lunas'), el('option', { value: 'Cicil' }, 'Pasang Baru: Cicil')),
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded w-full font-semibold' }, 'Simpan Pelanggan')
-        ),
-        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, `Pelanggan Aktif (${pelanggan.length})`),
-          pelanggan.map(p => el('div', { key: p.id, className: 'border-b py-2 flex justify-between' },
-            el('div', null, el('p', { className: 'font-bold' }, `${p.no_pelanggan} - ${p.nama}`), el('p', { className: 'text-xs text-slate-500' }, `HP: ${p.no_hp} • Meter Awal: ${p.meter_awal}`)),
-            el('p', { className: 'text-xs font-medium' }, `Pasang: ${rp(p.biaya_pasang_baru)} (${p.status_pasang})`)
-          ))
-        )
-      ),
-      tab === 'honor' && el('div', { className: 'space-y-4' },
-        role === 'admin' && el('div', { className: 'no-print grid md:grid-cols-2 gap-4 text-sm' },
-          el('form', { onSubmit: addPgl, className: 'bg-white p-4 rounded-xl border space-y-2' },
-            el('h3', { className: 'font-bold' }, 'Tambah Pengelola'),
-            el('input', { placeholder: 'Nama', required: true, value: fPgl.nama, onChange: e => setFPgl({ ...fPgl, nama: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('input', { placeholder: 'Jabatan', required: true, value: fPgl.jabatan, onChange: e => setFPgl({ ...fPgl, jabatan: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('input', { placeholder: 'PIN Login', required: true, value: fPgl.pin_akses, onChange: e => setFPgl({ ...fPgl, pin_akses: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full' }, 'Simpan Pengelola')
-          ),
-          el('form', { onSubmit: addHnr, className: 'bg-white p-4 rounded-xl border space-y-2' },
-            el('h3', { className: 'font-bold' }, 'Catat Honor Tetap / Tambahan'),
-            el('select', { required: true, value: fHnr.pengelola_id, onChange: e => setFHnr({ ...fHnr, pengelola_id: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: '' }, '-- Pilih Pengelola --'), pengelola.map(p => el('option', { key: p.id, value: p.id }, `${p.nama} (${p.jabatan})`))),
-            el('select', { value: fHnr.jenis_honor, onChange: e => setFHnr({ ...fHnr, jenis_honor: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Honor Tetap' }, 'Honor Tetap'), el('option', { value: 'Honor Tambahan' }, 'Honor Tambahan')),
-            el('input', { placeholder: 'Periode', value: fHnr.bulan_tahun, onChange: e => setFHnr({ ...fHnr, bulan_tahun: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('input', { type: 'number', placeholder: 'Nominal Honor Rp', required: true, value: fHnr.nominal_honor || '', onChange: e => setFHnr({ ...fHnr, nominal_honor: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('input', { placeholder: 'Keterangan pekerjaan', value: fHnr.keterangan, onChange: e => setFHnr({ ...fHnr, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
-            el('button', { type: 'submit', className: 'bg-emerald-700 text-white py-2 rounded w-full' }, 'Simpan Honor')
-          )
-        ),
-        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Daftar Pengelola & Transparansi Honor'),
-          pengelola.map(p => el('p', { key: p.id, className: 'text-xs' }, `• ${p.nama} (${p.jabatan})`)),
-          el('hr', { className: 'my-2' }),
-          honor.map(h => el('div', { key: h.id, className: 'border-b py-2 flex justify-between' },
-            el('div', null, el('p', { className: 'font-bold' }, `${h.pengelola?.nama} - ${h.jenis_honor} (${h.bulan_tahun})`), el('p', { className: 'text-xs text-slate-500' }, h.keterangan || '-')),
-            el('p', { className: 'font-bold' }, rp(h.nominal_honor))
-          ))
-        )
-      ),
-      tab === 'kas' && el('div', { className: 'space-y-4' },
-        role === 'admin' && el('form', { onSubmit: addKas, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Catat Transaksi Kas'),
-          el('select', { value: fKas.jenis, onChange: e => setFKas({ ...fKas, jenis: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Pengeluaran' }, 'Pengeluaran'), el('option', { value: 'Pemasukan' }, 'Pemasukan')),
-          el('input', { placeholder: 'Keterangan', required: true, value: fKas.keterangan, onChange: e => setFKas({ ...fKas, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('input', { type: 'number', placeholder: 'Nominal Rp', required: true, value: fKas.nominal || '', onChange: e => setFKas({ ...fKas, nominal: e.target.value }), className: 'border rounded p-2 w-full' }),
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full' }, 'Simpan Kas')
-        ),
-        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Transparansi Buku Kas PAM Tirta Bestari'),
-          kas.map(k => el('div', { key: k.id, className: 'border-b py-2 flex justify-between' },
-            el('div', null, el('p', { className: 'font-medium' }, k.keterangan), el('p', { className: 'text-xs text-slate-500' }, `${k.tanggal} • ${k.kategori}`)),
-            el('p', { className: `font-bold ${k.jenis === 'Pemasukan' ? 'text-emerald-600' : 'text-red-600'}` }, `${k.jenis === 'Pemasukan' ? '+' : '-'} ${rp(k.nominal)}`)
-          ))
-        )
-      )
-    )
-  );
-}
