@@ -14,7 +14,7 @@ export default function App() {
   const [pengelola, setPengelola] = useState([]);
   const [honor, setHonor] = useState([]);
   const [kas, setKas] = useState([]);
-  const [config, setConfig] = useState({ logo_data: '', nama_pam: 'PAM "TIRTA BESTARI"', alamat_pam: 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275' });
+  const [config, setConfig] = useState({ logo_data: '', nama_pam: 'PAM TIRTA BESTARI', alamat_pam: 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275' });
 
   const [fPlg, setFPlg] = useState({ no_pelanggan: '', nama: '', alamat: 'Dusun III Desa Gonting Malaha', no_hp: '', meter_awal: 0, biaya_pasang_baru: 0, status_pasang: 'Lunas' });
   const [fTgh, setFTgh] = useState({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, biaya_tambahan: 0, ket_biaya_tambahan: '' });
@@ -161,8 +161,7 @@ export default function App() {
     await supabase.from('pengaturan_pam').upsert({ id: 1, logo_data: config.logo_data, nama_pam: config.nama_pam, alamat_pam: config.alamat_pam });
     alert('Pengaturan Logo, Nama & Alamat PAM tersimpan!');
   };
-
-const el = React.createElement;
+  const el = React.createElement;
   const renderLogo = (cls = 'w-14 h-14 mx-auto mb-2 object-contain') =>
     config.logo_data
       ? el('img', { src: config.logo_data, alt: 'Logo PAM', className: cls })
@@ -274,4 +273,3 @@ const el = React.createElement;
         )
       ),
       tab === 'pelanggan' && el('div', { className: 'space-y-4' },
-        el('form', { onSubmit: addPlg, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
