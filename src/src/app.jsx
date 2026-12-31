@@ -1,0 +1,238 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from './supabaseClient';
+import { Droplets, Printer, LogOut } from 'lucide-react';
+
+export default function App() {
+  const [role, setRole] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loginInput, setLoginInput] = useState('');
+  const [loginType, setLoginType] = useState('warga');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [activeTab, setActiveTab] = useState('tagihan');
+
+  const [pelanggan, setPelanggan] = useState([]);
+  const [tagihan, setTagihan] = useState([]);
+  const [pengelola, setPengelola] = useState([]);
+  const [honor, setHonor] = useState([]);
+  const [kas, setKas] = useState([]);
+  const [selectedStruk, setSelectedStruk] = useState(null);
+
+  const [formPelanggan, setFormPelanggan] = useState({ no_pelanggan: '', nama: '', alamat: 'Dusun III Desa Gonting Malaha', no_hp: '', meter_awal: 0, biaya_pasang_baru: 0, status_pasang: 'Lunas' });
+  const [formTagihan, setFormTagihan] = useState({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, biaya_tambahan: 0, ket_biaya_tambahan: '' });
+  const [formPengelola, setFormPengelola] = useState({ nama: '', jabatan: '', no_hp: '', pin_akses: '' });
+  const [formHonor, setFormHonor] = useState({ pengelola_id: '', bulan_tahun: 'Januari 2027', jenis_honor: 'Honor Tetap', nominal_honor: 0, keterangan: '' });
+  const [formKas, setFormKas] = useState({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', nominal: 0 });
+
+  useEffect(() => { fetchAllData(); }, []);
+
+  async function fetchAllData() {
+    const [p, t, pg, h, k] = await Promise.all([
+      supabase.from('pelanggan').select('*').order('no_pelanggan'),
+      supabase.from('tagihan').select('*, pelanggan(nama, no_pelanggan, alamat, no_hp)').order('created_at', { ascending: false }),
+      supabase.from('pengelola').select('*').order('created_at'),
+      supabase.from('honor_pengelola').select('*, pengelola(nama, jabatan)').order('created_at', { ascending: false }),
+      supabase.from('kas_pam').select('*').order('tanggal', { ascending: false })
+    ]);
+    if (p.data) setPelanggan(p.data);
+    if (t.data) setTagihan(t.data);
+    if (pg.data) setPengelola(pg.data);
+    if (h.data) setHonor(h.data);
+    if (k.data) setKas(k.data);
+  }
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (loginType === 'warga') {
+      const found = pelanggan.find(p => p.no_hp === loginInput.trim());
+      if (found) { setRole('warga'); setCurrentUser(found); setActiveTab('tagihan_saya'); }
+      else setErrorMsg('Nomor HP tidak terdaftar sebagai pelanggan PAM Tirta Bestari.');
+    } else {
+      const found = pengelola.find(p => p.pin_akses === loginInput.trim() && p.status === 'Aktif');
+      if (found) { setRole('admin'); setCurrentUser(found); setActiveTab('catat_meter'); }
+      else setErrorMsg('PIN Pengelola tidak valid.');
+    }
+  };
+
+  const tambahPelanggan = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('pelanggan').insert([formPelanggan]);
+    if (!error) {
+      if (Number(formPelanggan.biaya_pasang_baru) > 0) {
+        await supabase.from('kas_pam').insert([{ jenis: 'Pemasukan', kategori: 'Pasang Baru', keterangan: `Pasang baru: ${formPelanggan.nama} (${formPelanggan.no_pelanggan}) - ${formPelanggan.status_pasang}`, nominal: Number(formPelanggan.biaya_pasang_baru) }]);
+      }
+      setFormPelanggan({ no_pelanggan: '', nama: '', alamat: 'Dusun III Desa Gonting Malaha', no_hp: '', meter_awal: 0, biaya_pasang_baru: 0, status_pasang: 'Lunas' });
+      fetchAllData(); alert('Pelanggan baru tersimpan!');
+    } else alert('Gagal: ' + error.message);
+  };
+
+  const pilihPelangganMeter = (id) => {
+    const plg = pelanggan.find(p => p.id === id);
+    const last = tagihan.find(t => t.pelanggan_id === id);
+    const mLalu = last ? last.meter_kini : (plg ? plg.meter_awal : 0);
+    setFormTagihan({ ...formTagihan, pelanggan_id: id, meter_lalu: mLalu, meter_kini: mLalu });
+  };
+
+  const simpanTagihan = async (e) => {
+    e.preventDefault();
+    if (Number(formTagihan.meter_kini) < Number(formTagihan.meter_lalu)) return alert('Meter kini tidak boleh lebih kecil dari meter lalu!');
+    const { error } = await supabase.from('tagihan').insert([{ ...formTagihan, meter_lalu: Number(formTagihan.meter_lalu), meter_kini: Number(formTagihan.meter_kini), biaya_tambahan: Number(formTagihan.biaya_tambahan) }]);
+    if (!error) {
+      setFormTagihan({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, biaya_tambahan: 0, ket_biaya_tambahan: '' });
+      fetchAllData(); alert('Tagihan tersimpan!');
+    } else alert('Gagal: ' + error.message);
+  };
+
+  const lunasiTagihan = async (item) => {
+    await supabase.from('tagihan').update({ status_bayar: 'Lunas', tanggal_bayar: new Date().toISOString() }).eq('id', item.id);
+    await supabase.from('kas_pam').insert([{ jenis: 'Pemasukan', kategori: 'Tagihan Air', keterangan: `Bayar Air ${item.bulan_tahun} - ${item.pelanggan?.nama}`, nominal: item.total_tagihan }]);
+    fetchAllData();
+  };
+
+  const tambahPengelola = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('pengelola').insert([formPengelola]);
+    if (!error) { setFormPengelola({ nama: '', jabatan: '', no_hp: '', pin_akses: '' }); fetchAllData(); }
+  };
+
+  const simpanHonor = async (e) => {
+    e.preventDefault();
+    const pg = pengelola.find(p => p.id === formHonor.pengelola_id);
+    const { error } = await supabase.from('honor_pengelola').insert([{ ...formHonor, nominal_honor: Number(formHonor.nominal_honor) }]);
+    if (!error) {
+      await supabase.from('kas_pam').insert([{ jenis: 'Pengeluaran', kategori: formHonor.jenis_honor, keterangan: `${formHonor.jenis_honor} (${formHonor.bulan_tahun}) - ${pg?.nama}: ${formHonor.keterangan}`, nominal: Number(formHonor.nominal_honor) }]);
+      setFormHonor({ pengelola_id: '', bulan_tahun: 'Januari 2027', jenis_honor: 'Honor Tetap', nominal_honor: 0, keterangan: '' });
+      fetchAllData(); alert('Honor tersimpan!');
+    }
+  };
+
+  const simpanKasManual = async (e) => {
+    e.preventDefault();
+    await supabase.from('kas_pam').insert([{ ...formKas, nominal: Number(formKas.nominal) }]);
+    setFormKas({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', nominal: 0 });
+    fetchAllData();
+  };
+
+  const totalMasuk = kas.filter(k => k.jenis === 'Pemasukan').reduce((a, b) => a + b.nominal, 0);
+  const totalKeluar = kas.filter(k => k.jenis === 'Pengeluaran').reduce((a, b) => a + b.nominal, 0);
+  const rp = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n || 0);
+  if (!role) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-sky-700 to-cyan-900">
+        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+          <div className="text-center mb-6">
+            <div className="inline-flex p-3 bg-sky-100 text-sky-700 rounded-full mb-2"><Droplets size={32} /></div>
+            <h1 className="text-xl font-bold text-slate-900">PAM "TIRTA BESTARI"</h1>
+            <p className="text-xs text-slate-500">Dusun III Desa Gonting Malaha, Kec. Bandar Pulau (21275)</p>
+          </div>
+          <div className="flex rounded-lg bg-slate-100 p-1 mb-4">
+            <button type="button" onClick={() => setLoginType('warga')} className={`flex-1 py-2 text-sm font-medium rounded-md ${loginType === 'warga' ? 'bg-white shadow text-sky-700' : 'text-slate-600'}`}>Warga Pelanggan</button>
+            <button type="button" onClick={() => setLoginType('admin')} className={`flex-1 py-2 text-sm font-medium rounded-md ${loginType === 'admin' ? 'bg-white shadow text-sky-700' : 'text-slate-600'}`}>Pengelola / Admin</button>
+          </div>
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">{loginType === 'warga' ? 'Masukkan Nomor HP Terdaftar' : 'Masukkan PIN Akses Pengelola'}</label>
+              <input type={loginType === 'warga' ? 'text' : 'password'} required value={loginInput} onChange={e => setLoginInput(e.target.value)} placeholder={loginType === 'warga' ? 'Contoh: 081200001111' : 'Contoh: 123456'} className="w-full border rounded-lg px-3 py-2.5" />
+            </div>
+            {errorMsg && <p className="text-red-600 text-xs">{errorMsg}</p>}
+            <button type="submit" className="w-full bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2.5 rounded-lg">Masuk Aplikasi</button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedStruk) {
+    return (
+      <div className="min-h-screen bg-slate-200 p-4 flex flex-col items-center">
+        <div className="no-print mb-4 flex gap-2">
+          <button onClick={() => window.print()} className="bg-sky-700 text-white px-4 py-2 rounded-lg flex items-center gap-2"><Printer size={18}/> Cetak / PDF</button>
+          <button onClick={() => setSelectedStruk(null)} className="bg-slate-600 text-white px-4 py-2 rounded-lg">Kembali</button>
+        </div>
+        <div className="bg-white p-6 rounded-lg shadow max-w-md w-full border text-sm space-y-2">
+          <div className="text-center border-b pb-3 mb-3">
+            <h2 className="font-bold text-lg">PAM "TIRTA BESTARI"</h2>
+            <p className="text-xs text-slate-500">Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275</p>
+            <p className="font-semibold mt-1">STRUK TAGIHAN AIR</p>
+          </div>
+          <div className="flex justify-between"><span>No. Pelanggan:</span><b>{selectedStruk.pelanggan?.no_pelanggan}</b></div>
+          <div className="flex justify-between"><span>Nama:</span><b>{selectedStruk.pelanggan?.nama}</b></div>
+          <div className="flex justify-between"><span>Periode:</span><b>{selectedStruk.bulan_tahun}</b></div>
+          <div className="flex justify-between"><span>Meter:</span><span>{selectedStruk.meter_lalu} - {selectedStruk.meter_kini} ({selectedStruk.pemakaian} m³)</span></div>
+          <hr />
+          <div className="flex justify-between"><span>Biaya Beban:</span><span>{rp(selectedStruk.biaya_beban)}</span></div>
+          <div className="flex justify-between"><span>Pemakaian ({selectedStruk.pemakaian} m³ × 3.000):</span><span>{rp(selectedStruk.pemakaian * 3000)}</span></div>
+          {selectedStruk.biaya_tambahan > 0 && <div className="flex justify-between text-amber-700"><span>Tambahan ({selectedStruk.ket_biaya_tambahan}):</span><span>{rp(selectedStruk.biaya_tambahan)}</span></div>}
+          <hr />
+          <div className="flex justify-between text-base font-bold"><span>TOTAL BAYAR:</span><span>{rp(selectedStruk.total_tagihan)}</span></div>
+          <div className="flex justify-between"><span>Status:</span><b>{selectedStruk.status_bayar}</b></div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen pb-10">
+      <header className="bg-sky-800 text-white p-4 shadow">
+        <div className="max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h1 className="font-bold text-lg flex items-center gap-2"><Droplets size={20}/> PAM "TIRTA BESTARI"</h1>
+            <p className="text-xs text-sky-200">Dusun III Desa Gonting Malaha • {role === 'admin' ? `Pengelola: ${currentUser.nama}` : `Warga: ${currentUser.nama} (${currentUser.no_pelanggan})`}</p>
+          </div>
+          <div className="no-print flex gap-2">
+            <button onClick={() => window.print()} className="bg-sky-700 px-3 py-1.5 rounded text-xs flex items-center gap-1"><Printer size={14}/> Cetak</button>
+            <button onClick={() => { setRole(null); setCurrentUser(null); setLoginInput(''); }} className="bg-red-600 px-3 py-1.5 rounded text-xs flex items-center gap-1"><LogOut size={14}/> Keluar</button>
+          </div>
+        </div>
+      </header>
+
+      <nav className="no-print bg-white border-b sticky top-0 z-10 overflow-x-auto">
+        <div className="max-w-5xl mx-auto flex text-sm font-medium">
+          {role === 'warga' ? (
+            <>
+              <button onClick={() => setActiveTab('tagihan_saya')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'tagihan_saya' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Tagihan Saya</button>
+              <button onClick={() => setActiveTab('transparansi_kas')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'transparansi_kas' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Transparansi Kas & Biaya</button>
+              <button onClick={() => setActiveTab('transparansi_honor')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'transparansi_honor' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Pengelola & Honor</button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => setActiveTab('catat_meter')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'catat_meter' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Catat Meter & Tagihan</button>
+              <button onClick={() => setActiveTab('pelanggan')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'pelanggan' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Pelanggan & Pasang Baru</button>
+              <button onClick={() => setActiveTab('pengelola_honor')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'pengelola_honor' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Pengelola & Honor</button>
+              <button onClick={() => setActiveTab('kas')} className={`px-4 py-3 border-b-2 whitespace-nowrap ${activeTab === 'kas' ? 'border-sky-700 text-sky-700' : 'border-transparent'}`}>Buku Kas</button>
+            </>
+          )}
+        </div>
+      </nav>
+
+      <main className="max-w-5xl mx-auto p-4 space-y-6">
+        <div className="grid grid-cols-3 gap-3">
+          <div className="bg-white p-3 rounded-xl border shadow-sm"><p className="text-xs text-slate-500">Total Pemasukan</p><p className="font-bold text-emerald-600">{rp(totalMasuk)}</p></div>
+          <div className="bg-white p-3 rounded-xl border shadow-sm"><p className="text-xs text-slate-500">Total Pengeluaran</p><p className="font-bold text-red-600">{rp(totalKeluar)}</p></div>
+          <div className="bg-white p-3 rounded-xl border shadow-sm"><p className="text-xs text-slate-500">Saldo Kas PAM</p><p className="font-bold text-sky-700">{rp(totalMasuk - totalKeluar)}</p></div>
+        </div>
+
+        {role === 'warga' && activeTab === 'tagihan_saya' && (
+          <div className="bg-white rounded-xl border p-4 overflow-x-auto">
+            <h2 className="font-bold mb-3">Riwayat Tagihan Air: {currentUser.nama}</h2>
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-100"><tr><th className="p-2">Periode</th><th className="p-2">Meter</th><th className="p-2">Pakai</th><th className="p-2">Tambahan</th><th className="p-2">Total</th><th className="p-2">Status</th><th className="p-2">Struk</th></tr></thead>
+              <tbody>
+                {tagihan.filter(t => t.pelanggan_id === currentUser.id).map(t => (
+                  <tr key={t.id} className="border-b">
+                    <td className="p-2">{t.bulan_tahun}</td><td className="p-2">{t.meter_lalu} - {t.meter_kini}</td><td className="p-2">{t.pemakaian} m³</td>
+                    <td className="p-2">{t.biaya_tambahan > 0 ? `${rp(t.biaya_tambahan)} (${t.ket_biaya_tambahan})` : '-'}</td>
+                    <td className="p-2 font-bold">{rp(t.total_tagihan)}</td><td className="p-2">{t.status_bayar}</td>
+                    <td className="p-2"><button onClick={() => setSelectedStruk(t)} className="text-sky-700 underline">Cetak</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {(activeTab === 'transparansi_kas' || activeTab === 'kas') && (
+          <div className="space-y-4">
+            {role === 'admin' && (
+              <form onSubmit={simpanKasManual} className="no-print bg-white p-4 rounded-xl border grid md:grid-cols-4 gap-3">
+                <select value={formKas.jenis} onChange={e => setFormKas({...formKas, jenis: e.target.value})} className="border rounded p-2 text-sm"><option value="Pengeluaran">Pengeluaran</option><option value="Pemasukan">Pemasukan</option></select>
