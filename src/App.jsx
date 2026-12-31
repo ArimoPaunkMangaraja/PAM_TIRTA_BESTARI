@@ -236,3 +236,128 @@ export default function App() {
             {role === 'admin' && (
               <form onSubmit={simpanKasManual} className="no-print bg-white p-4 rounded-xl border grid md:grid-cols-4 gap-3">
                 <select value={formKas.jenis} onChange={e => setFormKas({...formKas, jenis: e.target.value})} className="border rounded p-2 text-sm"><option value="Pengeluaran">Pengeluaran</option><option value="Pemasukan">Pemasukan</option></select>
+<form onSubmit={simpanKasManual} className="no-print bg-white p-4 rounded-xl border grid md:grid-cols-4 gap-3">
+                <select value={formKas.jenis} onChange={e => setFormKas({...formKas, jenis: e.target.value})} className="border rounded p-2 text-sm">
+                  <option value="Pengeluaran">Pengeluaran</option>
+                  <option value="Pemasukan">Pemasukan</option>
+                </select>
+                <input placeholder="Keterangan transaksi..." required value={formKas.keterangan} onChange={e => setFormKas({...formKas, keterangan: e.target.value})} className="border rounded p-2 text-sm md:col-span-2" />
+                <div className="flex gap-2">
+                  <input type="number" placeholder="Nominal Rp" required value={formKas.nominal || ''} onChange={e => setFormKas({...formKas, nominal: e.target.value})} className="border rounded p-2 text-sm w-full" />
+                  <button type="submit" className="bg-sky-700 text-white px-4 rounded text-sm">Simpan</button>
+                </div>
+              </form>
+            )}
+            <div className="bg-white rounded-xl border p-4 space-y-2">
+              <h2 className="font-bold mb-2">Buku Kas & Biaya Tambahan PAM Tirta Bestari</h2>
+              {kas.map(k => (
+                <div key={k.id} className="border-b py-2 flex justify-between items-center text-sm">
+                  <div>
+                    <p className="font-medium">{k.keterangan}</p>
+                    <p className="text-xs text-slate-500">{k.tanggal} • {k.kategori}</p>
+                  </div>
+                  <p className={`font-bold ${k.jenis === 'Pemasukan' ? 'text-emerald-600' : 'text-red-600'}`}>
+                    {k.jenis === 'Pemasukan' ? '+' : '-'} {rp(k.nominal)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {(activeTab === 'transparansi_honor' || activeTab === 'pengelola_honor') && (
+          <div className="space-y-4">
+            {role === 'admin' && (
+              <div className="no-print grid md:grid-cols-2 gap-4">
+                <form onSubmit={tambahPengelola} className="bg-white p-4 rounded-xl border space-y-3">
+                  <h3 className="font-bold text-sm">Tambah Pengelola</h3>
+                  <input placeholder="Nama Pengelola" required value={formPengelola.nama} onChange={e => setFormPengelola({...formPengelola, nama: e.target.value})} className="border rounded p-2 text-sm w-full" />
+                  <input placeholder="Jabatan" required value={formPengelola.jabatan} onChange={e => setFormPengelola({...formPengelola, jabatan: e.target.value})} className="border rounded p-2 text-sm w-full" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <input placeholder="No HP" value={formPengelola.no_hp} onChange={e => setFormPengelola({...formPengelola, no_hp: e.target.value})} className="border rounded p-2 text-sm" />
+                    <input placeholder="PIN Login" required value={formPengelola.pin_akses} onChange={e => setFormPengelola({...formPengelola, pin_akses: e.target.value})} className="border rounded p-2 text-sm" />
+                  </div>
+                  <button type="submit" className="bg-sky-700 text-white px-4 py-2 rounded text-sm w-full">Simpan Pengelola</button>
+                </form>
+                <form onSubmit={simpanHonor} className="bg-white p-4 rounded-xl border space-y-3">
+                  <h3 className="font-bold text-sm">Catat Honor Tetap / Tambahan</h3>
+                  <select required value={formHonor.pengelola_id} onChange={e => setFormHonor({...formHonor, pengelola_id: e.target.value})} className="border rounded p-2 text-sm w-full">
+                    <option value="">-- Pilih Pengelola --</option>
+                    {pengelola.map(p => <option key={p.id} value={p.id}>{p.nama} ({p.jabatan})</option>)}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2">
+                    <select value={formHonor.jenis_honor} onChange={e => setFormHonor({...formHonor, jenis_honor: e.target.value})} className="border rounded p-2 text-sm">
+                      <option value="Honor Tetap">Honor Tetap</option>
+                      <option value="Honor Tambahan">Honor Tambahan</option>
+                    </select>
+                    <input placeholder="Periode" value={formHonor.bulan_tahun} onChange={e => setFormHonor({...formHonor, bulan_tahun: e.target.value})} className="border rounded p-2 text-sm" />
+                  </div>
+                  <input type="number" placeholder="Nominal Honor (Rp)" required value={formHonor.nominal_honor || ''} onChange={e => setFormHonor({...formHonor, nominal_honor: e.target.value})} className="border rounded p-2 text-sm w-full" />
+                  <input placeholder="Keterangan pekerjaan" value={formHonor.keterangan} onChange={e => setFormHonor({...formHonor, keterangan: e.target.value})} className="border rounded p-2 text-sm w-full" />
+                  <button type="submit" className="bg-emerald-700 text-white px-4 py-2 rounded text-sm w-full">Simpan Honor</button>
+                </form>
+              </div>
+            )}
+            <div className="bg-white rounded-xl border p-4 space-y-3">
+              <h2 className="font-bold">Susunan Pengelola PAM Tirta Bestari</h2>
+              <div className="grid sm:grid-cols-2 gap-2 text-sm">
+                {pengelola.map(p => <div key={p.id} className="border p-2.5 rounded-lg"><b>{p.nama}</b> — {p.jabatan}</div>)}
+              </div>
+              <h2 className="font-bold pt-3">Transparansi Penyaluran Honor Tetap & Tambahan</h2>
+              {honor.map(h => (
+                <div key={h.id} className="border-b py-2 flex justify-between items-center text-sm">
+                  <div>
+                    <p className="font-medium">{h.pengelola?.nama} • {h.jenis_honor} ({h.bulan_tahun})</p>
+                    <p className="text-xs text-slate-500">{h.keterangan || '-'}</p>
+                  </div>
+                  <p className="font-bold text-slate-800">{rp(h.nominal_honor)}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {role === 'admin' && activeTab === 'catat_meter' && (
+          <div className="space-y-4">
+            <form onSubmit={simpanTagihan} className="no-print bg-white p-4 rounded-xl border space-y-3">
+              <h2 className="font-bold text-sm">Input Catat Meter & Biaya Tambahan Pelanggan</h2>
+              <div className="grid md:grid-cols-3 gap-3">
+                <select required value={formTagihan.pelanggan_id} onChange={e => pilihPelangganMeter(e.target.value)} className="border rounded p-2 text-sm">
+                  <option value="">-- Pilih Pelanggan --</option>
+                  {pelanggan.map(p => <option key={p.id} value={p.id}>{p.no_pelanggan} - {p.nama}</option>)}
+                </select>
+                <input placeholder="Periode (Januari 2027)" required value={formTagihan.bulan_tahun} onChange={e => setFormTagihan({...formTagihan, bulan_tahun: e.target.value})} className="border rounded p-2 text-sm" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" placeholder="Meter Lalu" required value={formTagihan.meter_lalu} onChange={e => setFormTagihan({...formTagihan, meter_lalu: e.target.value})} className="border rounded p-2 text-sm bg-slate-50" />
+                  <input type="number" placeholder="Meter Kini" required value={formTagihan.meter_kini} onChange={e => setFormTagihan({...formTagihan, meter_kini: e.target.value})} className="border rounded p-2 text-sm" />
+                </div>
+              </div>
+              <div className="grid md:grid-cols-3 gap-3">
+                <input type="number" placeholder="Biaya Tambahan Rp (Opsional)" value={formTagihan.biaya_tambahan || ''} onChange={e => setFormTagihan({...formTagihan, biaya_tambahan: e.target.value})} className="border rounded p-2 text-sm" />
+                <input placeholder="Keterangan biaya tambahan" value={formTagihan.ket_biaya_tambahan} onChange={e => setFormTagihan({...formTagihan, ket_biaya_tambahan: e.target.value})} className="border rounded p-2 text-sm md:col-span-2" />
+              </div>
+              <button type="submit" className="bg-sky-700 text-white px-4 py-2 rounded text-sm">Simpan Tagihan</button>
+            </form>
+            <div className="bg-white rounded-xl border p-4 space-y-2">
+              <h2 className="font-bold mb-2">Daftar Tagihan Pelanggan</h2>
+              {tagihan.map(t => (
+                <div key={t.id} className="border-b py-2 flex flex-wrap justify-between items-center gap-2 text-sm">
+                  <div>
+                    <p className="font-bold">{t.pelanggan?.no_pelanggan} - {t.pelanggan?.nama} ({t.bulan_tahun})</p>
+                    <p className="text-xs text-slate-500">Pakai: {t.pemakaian} m³ {t.biaya_tambahan > 0 ? `| Tambahan: ${rp(t.biaya_tambahan)} (${t.ket_biaya_tambahan})` : ''}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold">{rp(t.total_tagihan)}</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-slate-100">{t.status_bayar}</span>
+                    {t.status_bayar !== 'Lunas' && <button onClick={() => lunasiTagihan(t)} className="bg-emerald-600 text-white px-2 py-1 rounded text-xs">Lunasi</button>}
+                    <button onClick={() => setSelectedStruk(t)} className="text-sky-700 underline text-xs">Struk</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {role === 'admin' && activeTab === 'pelanggan' && (
+          <div className="space-y-4">
+            <form onSubmit={tambahPelanggan} className="no-print bg-white p-4 rounded-xl border grid md:grid-cols-3 gap-3">
