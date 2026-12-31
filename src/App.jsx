@@ -357,7 +357,36 @@ export default function App() {
             </div>
           </div>
         )}
-
-        {role === 'admin' && activeTab === 'pelanggan' && (
+{role === 'admin' && activeTab === 'pelanggan' && (
           <div className="space-y-4">
             <form onSubmit={tambahPelanggan} className="no-print bg-white p-4 rounded-xl border grid md:grid-cols-3 gap-3">
+              <h2 className="font-bold text-sm md:col-span-3">Tambah Pelanggan & Biaya Pasang Baru Manual</h2>
+              <input placeholder="No Pelanggan (TB-002)" required value={formPelanggan.no_pelanggan} onChange={e => setFormPelanggan({...formPelanggan, no_pelanggan: e.target.value})} className="border rounded p-2 text-sm" />
+              <input placeholder="Nama Lengkap Warga" required value={formPelanggan.nama} onChange={e => setFormPelanggan({...formPelanggan, nama: e.target.value})} className="border rounded p-2 text-sm" />
+              <input placeholder="No HP (Untuk Login Warga)" required value={formPelanggan.no_hp} onChange={e => setFormPelanggan({...formPelanggan, no_hp: e.target.value})} className="border rounded p-2 text-sm" />
+              <input type="number" placeholder="Angka Meter Awal" value={formPelanggan.meter_awal || ''} onChange={e => setFormPelanggan({...formPelanggan, meter_awal: e.target.value})} className="border rounded p-2 text-sm" />
+              <input type="number" placeholder="Biaya Pasang Baru (Rp)" value={formPelanggan.biaya_pasang_baru || ''} onChange={e => setFormPelanggan({...formPelanggan, biaya_pasang_baru: e.target.value})} className="border rounded p-2 text-sm" />
+              <select value={formPelanggan.status_pasang} onChange={e => setFormPelanggan({...formPelanggan, status_pasang: e.target.value})} className="border rounded p-2 text-sm">
+                <option value="Lunas">Biaya Pasang: Lunas</option>
+                <option value="Cicil">Biaya Pasang: Cicil</option>
+              </select>
+              <button type="submit" className="bg-sky-700 text-white px-4 py-2 rounded text-sm md:col-span-3">Simpan Pelanggan Baru</button>
+            </form>
+            <div className="bg-white rounded-xl border p-4 space-y-2">
+              <h2 className="font-bold mb-2">Daftar Pelanggan Aktif ({pelanggan.length} Rumah)</h2>
+              {pelanggan.map(p => (
+                <div key={p.id} className="border-b py-2 flex justify-between items-center text-sm">
+                  <div>
+                    <p className="font-bold">{p.no_pelanggan} - {p.nama}</p>
+                    <p className="text-xs text-slate-500">HP: {p.no_hp} • Meter Awal: {p.meter_awal}</p>
+                  </div>
+                  <p className="text-xs font-medium">Pasang Baru: {rp(p.biaya_pasang_baru)} ({p.status_pasang})</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
