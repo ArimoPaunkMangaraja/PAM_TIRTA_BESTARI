@@ -98,16 +98,23 @@ export default function App() {
     muatData();
   };
 
-  const pilihPlg = (id) => {
+    const pilihPlg = (id) => {
+    const p = pelanggan.find(x => x.id === id);
+    const riwayat = tagihan.filter(x => x.pelanggan_id === id);
+    const meterTerakhir = riwayat.length > 0
+      ? Math.max(...riwayat.map(x => Number(x.meter_kini) || 0))
+      : (p ? Number(p.meter_awal) || 0 : 0);
+
     setFTgh({
       ...fTgh,
       pelanggan_id: id,
-      meter_lalu: '',
+      meter_lalu: id ? meterTerakhir : '',
       meter_kini: '',
       harga_per_meter: config.tarif_per_meter !== '' ? config.tarif_per_meter : '',
       biaya_beban: config.biaya_admin_default !== '' ? config.biaya_admin_default : ''
     });
   };
+
 
   const addTgh = async (e) => {
     e.preventDefault();
@@ -386,7 +393,7 @@ export default function App() {
           el('select', { required: true, value: fTgh.pelanggan_id, onChange: e => pilihPlg(e.target.value), className: 'border rounded p-2 w-full' }, el('option', { value: '' }, '-- Pilih Pelanggan --'), pelanggan.map(p => el('option', { key: p.id, value: p.id }, `${p.no_pelanggan} - ${p.nama}`))),
           el('input', { placeholder: 'Periode (Januari 2027)', required: true, value: fTgh.bulan_tahun, onChange: e => setFTgh({ ...fTgh, bulan_tahun: e.target.value }), className: 'border rounded p-2 w-full' }),
           el('div', { className: 'grid grid-cols-2 gap-2' },
-            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Terakhir'), el('input', { type: 'number', placeholder: 'Isi manual', required: true, value: fTgh.meter_lalu, onChange: e => setFTgh({ ...fTgh, meter_lalu: e.target.value }), className: 'border rounded p-2 w-full' })),
+                        el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Terakhir (Otomatis)'), el('input', { type: 'number', placeholder: 'Otomatis', required: true, value: fTgh.meter_lalu, onChange: e => setFTgh({ ...fTgh, meter_lalu: e.target.value }), className: 'border rounded p-2 w-full bg-slate-50 font-semibold' })),
             el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Bulan Ini'), el('input', { type: 'number', placeholder: 'Isi manual', required: true, value: fTgh.meter_kini, onChange: e => setFTgh({ ...fTgh, meter_kini: e.target.value }), className: 'border rounded p-2 w-full' }))
           ),
           el('div', { className: 'grid grid-cols-2 gap-2' },
