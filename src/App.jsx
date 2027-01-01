@@ -243,16 +243,19 @@ export default function App() {
 
   const simpanPengaturan = async (e) => {
     e.preventDefault();
+    const tarifBaru = Number(config.tarif_per_meter) || 0;
+    const adminBaru = Number(config.biaya_admin_default) || 0;
     const { error } = await supabase.from('pengaturan_pam').upsert({
       id: 1,
       logo_data: config.logo_data,
       nama_pam: config.nama_pam,
       alamat_pam: config.alamat_pam,
       sop_pelanggan: config.sop_pelanggan,
-      tarif_per_meter: Number(config.tarif_per_meter) || 3000,
-      biaya_admin_default: Number(config.biaya_admin_default) || 10000
+      tarif_per_meter: tarifBaru,
+      biaya_admin_default: adminBaru
     });
     if (error) return alert('Gagal menyimpan: ' + error.message);
+    setFTgh(prev => ({ ...prev, harga_per_meter: tarifBaru, biaya_beban: adminBaru }));
     muatData();
     alert('Pengaturan PAM & SOP tersimpan permanen!');
   };
@@ -340,17 +343,27 @@ export default function App() {
         el('div', { className: 'bg-white p-3 rounded-xl border' }, el('p', { className: 'text-xs text-slate-500' }, 'Pengeluaran'), el('p', { className: 'font-bold text-red-600 text-sm' }, rp(keluar))),
         el('div', { className: 'bg-white p-3 rounded-xl border' }, el('p', { className: 'text-xs text-slate-500' }, 'Saldo Kas'), el('p', { className: 'font-bold text-sky-700 text-sm' }, rp(masuk - keluar)))
       ),
-      tab === 'beranda' && el('div', { className: 'space-y-4' },
-        el('div', { className: 'bg-white p-5 rounded-xl border space-y-3' },
+          tab === 'beranda' && el('div', { className: 'space-y-4' },
+        el('div', { className: 'bg-white p-5 rounded-xl border space-y-4' },
           el('div', { className: 'flex items-center gap-3 border-b pb-3' },
             config.logo_data ? el('img', { src: config.logo_data, className: 'w-12 h-12 object-contain' }) : null,
             el('div', null,
               el('h2', { className: 'font-bold text-base text-sky-900' }, `Selamat Datang di ${config.nama_pam}`),
-              el('p', { className: 'text-xs text-slate-500' }, `Tarif Air: ${rp(config.tarif_per_meter)} / m³ • Biaya Admin/Beban: ${rp(config.biaya_admin_default)} / bulan`)
+              el('p', { className: 'text-xs text-slate-500' }, config.alamat_pam)
+            )
+          ),
+          el('div', { className: 'grid grid-cols-2 gap-3' },
+            el('div', { className: 'bg-sky-50 border border-sky-200 rounded-lg p-3' },
+              el('p', { className: 'text-xs text-sky-700 font-medium' }, 'Tarif Pemakaian Air'),
+              el('p', { className: 'text-base font-bold text-sky-950' }, `${rp(config.tarif_per_meter)} / m³`)
+            ),
+            el('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-lg p-3' },
+              el('p', { className: 'text-xs text-emerald-700 font-medium' }, 'Biaya Admin / Beban'),
+              el('p', { className: 'text-base font-bold text-emerald-950' }, `${rp(config.biaya_admin_default)} / bulan`)
             )
           ),
           el('h3', { className: 'font-bold text-sm text-slate-800' }, 'SOP & Peraturan Pelanggan PAM'),
-          el('div', { className: 'bg-sky-50 border border-sky-100 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed' }, config.sop_pelanggan || 'Belum ada SOP tertulis.')
+          el('div', { className: 'bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed' }, config.sop_pelanggan || 'Belum ada SOP tertulis.')
         ),
         role === 'admin' && el('form', { onSubmit: simpanPengaturan, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
           el('h3', { className: 'font-bold text-sky-800' }, 'Edit SOP & Ketentuan Pelanggan (Tampil di Beranda Warga)'),
