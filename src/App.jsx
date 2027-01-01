@@ -391,3 +391,33 @@ export default function App() {
           ))
         )
       ),
+      tab === 'pengaturan' && role === 'admin' && el('div', { className: 'space-y-6 max-w-lg mx-auto' },
+        el('form', { onSubmit: simpanPengaturan, className: 'bg-white p-4 rounded-xl border space-y-3 text-sm' },
+          el('h2', { className: 'font-bold text-base' }, 'Pengaturan Logo, Nama & Alamat PAM'),
+          renderLogo('w-20 h-20 mx-auto object-contain border rounded p-1'),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Ganti Logo PAM (PNG/JPG)'),
+            el('input', { type: 'file', accept: 'image/*', onChange: uploadLogo, className: 'border rounded p-2 w-full text-xs' })
+          ),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Nama PAM'),
+            el('input', { required: true, value: config.nama_pam, onChange: e => setConfig({ ...config, nama_pam: e.target.value }), className: 'border rounded p-2 w-full' })
+          ),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Alamat Lengkap PAM'),
+            el('input', { required: true, value: config.alamat_pam, onChange: e => setConfig({ ...config, alamat_pam: e.target.value }), className: 'border rounded p-2 w-full' })
+          ),
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Pengaturan')
+        ),
+        el('div', { className: 'bg-red-50 p-4 rounded-xl border border-red-200 space-y-2 text-sm' },
+          el('h3', { className: 'font-bold text-red-800' }, 'Reset Catatan Pembukuan'),
+          el('p', { className: 'text-xs text-red-700' }, 'Gunakan fitur ini untuk menghapus data uji coba atau memulai pembukuan dari nol.'),
+          el('div', { className: 'flex flex-col sm:flex-row gap-2 pt-1' },
+            el('button', { type: 'button', onClick: () => resetPembukuan('keuangan'), className: 'bg-amber-600 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Kas, Tagihan & Honor Saja'),
+            el('button', { type: 'button', onClick: () => resetPembukuan('semua'), className: 'bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Semua (Termasuk Pelanggan)')
+          )
+        )
+      )
+    )
+  );
+}
