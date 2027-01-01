@@ -405,3 +405,87 @@ export default function App() {
           )
         ),
         el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, 'Daftar Pengurus & Transparansi Honor'),
+          pengelola.map(p => el('div', { key: p.id, className: 'border-b py-1.5 flex justify-between items-center text-xs' },
+            el('span', null, `• ${p.nama} (${p.jabatan})`),
+            role === 'admin' && el('div', { className: 'no-print flex gap-2' },
+              el('button', { onClick: () => { setEditPglId(p.id); setFPgl({ nama: p.nama, jabatan: p.jabatan, no_hp: p.no_hp || '', pin_akses: p.pin_akses }); }, className: 'text-sky-700 underline' }, 'Ganti'),
+              el('button', { onClick: () => hapusPgl(p), className: 'text-red-600 underline' }, 'Hapus')
+            )
+          )),
+          el('hr', { className: 'my-2' }),
+          honor.map(h => el('div', { key: h.id, className: 'border-b py-2 flex justify-between' },
+            el('div', null, el('p', { className: 'font-bold' }, `${h.pengelola?.nama} - ${h.jenis_honor} (${h.bulan_tahun})`), el('p', { className: 'text-xs text-slate-500' }, h.keterangan || '-')),
+            el('p', { className: 'font-bold' }, rp(h.nominal_honor))
+          ))
+        )
+      ),
+      tab === 'kas' && el('div', { className: 'space-y-4' },
+        role === 'admin' && el('form', { onSubmit: simpanKas, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, editKasId ? 'Edit Catatan Pembukuan Kas' : 'Catat Transaksi Kas (Pemasukan / Pengeluaran)'),
+          el('select', { value: fKas.jenis, onChange: e => setFKas({ ...fKas, jenis: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Pengeluaran' }, 'Pengeluaran'), el('option', { value: 'Pemasukan' }, 'Pemasukan')),
+          el('input', { placeholder: 'Keterangan barang / transaksi', required: true, value: fKas.keterangan, onChange: e => setFKas({ ...fKas, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('div', { className: 'grid grid-cols-2 gap-2' },
+            el('input', { type: 'number', min: 1, placeholder: 'Jumlah', required: true, value: fKas.jumlah || '', onChange: e => setFKas({ ...fKas, jumlah: e.target.value }), className: 'border rounded p-2' }),
+            el('input', { type: 'number', placeholder: 'Harga Satuan (Rp)', required: true, value: fKas.harga_satuan || '', onChange: e => setFKas({ ...fKas, harga_satuan: e.target.value }), className: 'border rounded p-2' })
+          ),
+          el('p', { className: 'text-right font-bold text-sky-700 text-xs' }, `Total: ${rp((Number(fKas.jumlah) || 0) * (Number(fKas.harga_satuan) || 0))}`),
+          el('div', { className: 'flex gap-2' },
+            el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full font-semibold' }, editKasId ? 'Simpan Perubahan Kas' : 'Simpan Kas'),
+            editKasId && el('button', { type: 'button', onClick: () => { setEditKasId(null); setFKas({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', jumlah: 1, harga_satuan: 0 }); }, className: 'bg-slate-400 text-white px-3 rounded' }, 'Batal')
+          )
+        ),
+        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, 'Transparansi Buku Kas PAM'),
+          kas.map(k => el('div', { key: k.id, className: 'border-b py-2 flex justify-between items-center gap-2' },
+            el('div', null, el('p', { className: 'font-medium' }, k.keterangan), el('p', { className: 'text-xs text-slate-500' }, `${k.tanggal} • ${k.kategori}`)),
+            el('div', { className: 'flex items-center gap-2' },
+              el('p', { className: `font-bold ${k.jenis === 'Pemasukan' ? 'text-emerald-600' : 'text-red-600'}` }, `${k.jenis === 'Pemasukan' ? '+' : '-'} ${rp(k.nominal)}`),
+              role === 'admin' && el('div', { className: 'no-print flex gap-1.5 text-xs' },
+                el('button', { onClick: () => { setEditKasId(k.id); setFKas({ jenis: k.jenis, kategori: k.kategori || 'Operasional', keterangan: k.keterangan, jumlah: 1, harga_satuan: k.nominal }); }, className: 'text-sky-700 underline' }, 'Edit'),
+                el('button', { onClick: () => hapusKas(k), className: 'text-red-600 underline' }, 'Hapus')
+              )
+            )
+          ))
+        )
+      ),
+      tab === 'pengaturan' && role === 'admin' && el('div', { className: 'space-y-6 max-w-lg mx-auto' },
+        el('form', { onSubmit: simpanPengaturan, className: 'bg-white p-4 rounded-xl border space-y-3 text-sm' },
+          el('h2', { className: 'font-bold text-base' }, 'Pengaturan Logo, Nama, Alamat & Tarif PAM'),
+          renderLogo('w-20 h-20 mx-auto object-contain border rounded p-1'),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Ganti Logo PAM (PNG/JPG)'),
+            el('input', { type: 'file', accept: 'image/*', onChange: uploadLogo, className: 'border rounded p-2 w-full text-xs' })
+          ),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Nama PAM'),
+            el('input', { required: true, value: config.nama_pam, onChange: e => setConfig({ ...config, nama_pam: e.target.value }), className: 'border rounded p-2 w-full' })
+          ),
+          el('div', null,
+            el('label', { className: 'block text-xs font-semibold mb-1' }, 'Alamat Lengkap PAM'),
+            el('input', { required: true, value: config.alamat_pam, onChange: e => setConfig({ ...config, alamat_pam: e.target.value }), className: 'border rounded p-2 w-full' })
+          ),
+          el('div', { className: 'grid grid-cols-2 gap-2' },
+            el('div', null,
+              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Harga Standar per m³ (Rp)'),
+              el('input', { type: 'number', required: true, value: config.tarif_per_meter, onChange: e => setConfig({ ...config, tarif_per_meter: e.target.value }), className: 'border rounded p-2 w-full' })
+            ),
+            el('div', null,
+              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Biaya Admin / Beban (Rp)'),
+              el('input', { type: 'number', required: true, value: config.biaya_admin_default, onChange: e => setConfig({ ...config, biaya_admin_default: e.target.value }), className: 'border rounded p-2 w-full' })
+            )
+          ),
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Pengaturan')
+        ),
+        el('div', { className: 'bg-red-50 p-4 rounded-xl border border-red-200 space-y-2 text-sm' },
+          el('h3', { className: 'font-bold text-red-800' }, 'Reset Catatan Pembukuan'),
+          el('p', { className: 'text-xs text-red-700' }, 'Gunakan fitur ini untuk menghapus data uji coba atau memulai pembukuan dari nol.'),
+          el('div', { className: 'flex flex-col sm:flex-row gap-2 pt-1' },
+            el('button', { type: 'button', onClick: () => resetPembukuan('keuangan'), className: 'bg-amber-600 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Kas, Tagihan & Honor Saja'),
+            el('button', { type: 'button', onClick: () => resetPembukuan('semua'), className: 'bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Semua (Termasuk Pelanggan)')
+          )
+        )
+      )
+    )
+  );
+}
