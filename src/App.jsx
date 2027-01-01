@@ -303,3 +303,91 @@ export default function App() {
       ),
       tab === 'pelanggan' && el('div', { className: 'space-y-4' },
         el('form', { onSubmit: addPlg, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, 'Tambah Pelanggan & Biaya Pasang Baru Manual'),
+          el('input', { placeholder: 'No Pelanggan (TB-002)', required: true, value: fPlg.no_pelanggan, onChange: e => setFPlg({ ...fPlg, no_pelanggan: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { placeholder: 'Nama Warga', required: true, value: fPlg.nama, onChange: e => setFPlg({ ...fPlg, nama: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { placeholder: 'No HP (Login Warga)', required: true, value: fPlg.no_hp, onChange: e => setFPlg({ ...fPlg, no_hp: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { type: 'number', placeholder: 'Meter Awal', value: fPlg.meter_awal || '', onChange: e => setFPlg({ ...fPlg, meter_awal: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { type: 'number', placeholder: 'Biaya Pasang Baru (Rp)', value: fPlg.biaya_pasang_baru || '', onChange: e => setFPlg({ ...fPlg, biaya_pasang_baru: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('select', { value: fPlg.status_pasang, onChange: e => setFPlg({ ...fPlg, status_pasang: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Lunas' }, 'Pasang Baru: Lunas'), el('option', { value: 'Cicil' }, 'Pasang Baru: Cicil')),
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded w-full font-semibold' }, 'Simpan Pelanggan')
+        ),
+        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, `Pelanggan Aktif (${pelanggan.length})`),
+          pelanggan.map(p => el('div', { key: p.id, className: 'border-b py-2 flex justify-between items-center' },
+            el('div', null, el('p', { className: 'font-bold' }, `${p.no_pelanggan} - ${p.nama}`), el('p', { className: 'text-xs text-slate-500' }, `HP: ${p.no_hp} • Meter Awal: ${p.meter_awal}`)),
+            el('div', { className: 'flex items-center gap-2' },
+              el('span', { className: 'text-xs font-medium' }, `${rp(p.biaya_pasang_baru)} (${p.status_pasang})`),
+              el('button', { onClick: () => hapusPlg(p), className: 'no-print bg-red-100 text-red-700 px-2 py-1 rounded text-xs' }, 'Hapus')
+            )
+          ))
+        )
+      ),
+      tab === 'honor' && el('div', { className: 'space-y-4' },
+        role === 'admin' && el('div', { className: 'no-print grid md:grid-cols-2 gap-4 text-sm' },
+          el('form', { onSubmit: simpanPgl, className: 'bg-white p-4 rounded-xl border space-y-2' },
+            el('h3', { className: 'font-bold' }, editPglId ? 'Edit Data Pengurus' : 'Tambah Pengurus'),
+            el('input', { placeholder: 'Nama', required: true, value: fPgl.nama, onChange: e => setFPgl({ ...fPgl, nama: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('input', { placeholder: 'Jabatan', required: true, value: fPgl.jabatan, onChange: e => setFPgl({ ...fPgl, jabatan: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('input', { placeholder: 'No HP', value: fPgl.no_hp, onChange: e => setFPgl({ ...fPgl, no_hp: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('input', { placeholder: 'PIN Login', required: true, value: fPgl.pin_akses, onChange: e => setFPgl({ ...fPgl, pin_akses: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('div', { className: 'flex gap-2' },
+              el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full font-semibold' }, editPglId ? 'Simpan Perubahan' : 'Simpan Pengurus'),
+              editPglId && el('button', { type: 'button', onClick: () => { setEditPglId(null); setFPgl({ nama: '', jabatan: '', no_hp: '', pin_akses: '' }); }, className: 'bg-slate-400 text-white px-3 rounded' }, 'Batal')
+            )
+          ),
+          el('form', { onSubmit: addHnr, className: 'bg-white p-4 rounded-xl border space-y-2' },
+            el('h3', { className: 'font-bold' }, 'Catat Honor Tetap / Tambahan'),
+            el('select', { required: true, value: fHnr.pengelola_id, onChange: e => setFHnr({ ...fHnr, pengelola_id: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: '' }, '-- Pilih Pengelola --'), pengelola.map(p => el('option', { key: p.id, value: p.id }, `${p.nama} (${p.jabatan})`))),
+            el('select', { value: fHnr.jenis_honor, onChange: e => setFHnr({ ...fHnr, jenis_honor: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Honor Tetap' }, 'Honor Tetap'), el('option', { value: 'Honor Tambahan' }, 'Honor Tambahan')),
+            el('input', { placeholder: 'Periode', value: fHnr.bulan_tahun, onChange: e => setFHnr({ ...fHnr, bulan_tahun: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('input', { type: 'number', placeholder: 'Nominal Honor Rp', required: true, value: fHnr.nominal_honor || '', onChange: e => setFHnr({ ...fHnr, nominal_honor: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('input', { placeholder: 'Keterangan pekerjaan', value: fHnr.keterangan, onChange: e => setFHnr({ ...fHnr, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
+            el('button', { type: 'submit', className: 'bg-emerald-700 text-white py-2 rounded w-full font-semibold' }, 'Simpan Honor')
+          )
+        ),
+        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, 'Daftar Pengurus & Transparansi Honor'),
+          pengelola.map(p => el('div', { key: p.id, className: 'border-b py-1.5 flex justify-between items-center text-xs' },
+            el('span', null, `• ${p.nama} (${p.jabatan})`),
+            role === 'admin' && el('div', { className: 'no-print flex gap-2' },
+              el('button', { onClick: () => { setEditPglId(p.id); setFPgl({ nama: p.nama, jabatan: p.jabatan, no_hp: p.no_hp || '', pin_akses: p.pin_akses }); }, className: 'text-sky-700 underline' }, 'Ganti'),
+              el('button', { onClick: () => hapusPgl(p), className: 'text-red-600 underline' }, 'Hapus')
+            )
+          )),
+          el('hr', { className: 'my-2' }),
+          honor.map(h => el('div', { key: h.id, className: 'border-b py-2 flex justify-between' },
+            el('div', null, el('p', { className: 'font-bold' }, `${h.pengelola?.nama} - ${h.jenis_honor} (${h.bulan_tahun})`), el('p', { className: 'text-xs text-slate-500' }, h.keterangan || '-')),
+            el('p', { className: 'font-bold' }, rp(h.nominal_honor))
+          ))
+        )
+      ),
+      tab === 'kas' && el('div', { className: 'space-y-4' },
+        role === 'admin' && el('form', { onSubmit: simpanKas, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, editKasId ? 'Edit Catatan Pembukuan Kas' : 'Catat Transaksi Kas (Pemasukan / Pengeluaran)'),
+          el('select', { value: fKas.jenis, onChange: e => setFKas({ ...fKas, jenis: e.target.value }), className: 'border rounded p-2 w-full' }, el('option', { value: 'Pengeluaran' }, 'Pengeluaran'), el('option', { value: 'Pemasukan' }, 'Pemasukan')),
+          el('input', { placeholder: 'Keterangan barang / transaksi', required: true, value: fKas.keterangan, onChange: e => setFKas({ ...fKas, keterangan: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('div', { className: 'grid grid-cols-2 gap-2' },
+            el('input', { type: 'number', min: 1, placeholder: 'Jumlah', required: true, value: fKas.jumlah || '', onChange: e => setFKas({ ...fKas, jumlah: e.target.value }), className: 'border rounded p-2' }),
+            el('input', { type: 'number', placeholder: 'Harga Satuan (Rp)', required: true, value: fKas.harga_satuan || '', onChange: e => setFKas({ ...fKas, harga_satuan: e.target.value }), className: 'border rounded p-2' })
+          ),
+          el('p', { className: 'text-right font-bold text-sky-700 text-xs' }, `Total: ${rp((Number(fKas.jumlah) || 0) * (Number(fKas.harga_satuan) || 0))}`),
+          el('div', { className: 'flex gap-2' },
+            el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2 rounded w-full font-semibold' }, editKasId ? 'Simpan Perubahan Kas' : 'Simpan Kas'),
+            editKasId && el('button', { type: 'button', onClick: () => { setEditKasId(null); setFKas({ jenis: 'Pengeluaran', kategori: 'Operasional', keterangan: '', jumlah: 1, harga_satuan: 0 }); }, className: 'bg-slate-400 text-white px-3 rounded' }, 'Batal')
+          )
+        ),
+        el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
+          el('h2', { className: 'font-bold' }, 'Transparansi Buku Kas PAM'),
+          kas.map(k => el('div', { key: k.id, className: 'border-b py-2 flex justify-between items-center gap-2' },
+            el('div', null, el('p', { className: 'font-medium' }, k.keterangan), el('p', { className: 'text-xs text-slate-500' }, `${k.tanggal} • ${k.kategori}`)),
+            el('div', { className: 'flex items-center gap-2' },
+              el('p', { className: `font-bold ${k.jenis === 'Pemasukan' ? 'text-emerald-600' : 'text-red-600'}` }, `${k.jenis === 'Pemasukan' ? '+' : '-'} ${rp(k.nominal)}`),
+              role === 'admin' && el('div', { className: 'no-print flex gap-1.5 text-xs' },
+                el('button', { onClick: () => { setEditKasId(k.id); setFKas({ jenis: k.jenis, kategori: k.kategori || 'Operasional', keterangan: k.keterangan, jumlah: 1, harga_satuan: k.nominal }); }, className: 'text-sky-700 underline' }, 'Edit'),
+                el('button', { onClick: () => hapusKas(k), className: 'text-red-600 underline' }, 'Hapus')
+              )
+            )
+          ))
+        )
+      ),
