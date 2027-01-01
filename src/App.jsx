@@ -489,6 +489,8 @@ export default function App() {
     )
   );
 }
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Pengaturan')
-        ),
-        el('div', { className: 'bg-red-50 p-4 rounded-xl border border-red-200 space-y-2 text-sm' },
+        )
+      )
+    )
+  );
+}
