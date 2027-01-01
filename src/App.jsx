@@ -218,6 +218,45 @@ export default function App() {
       await supabase.from('pelanggan').delete().neq('id', '00000000-0000-0000-0000-000000000000');
     }
     muatData();
+        alert('Catatan pembukuan berhasil direset bersih!');
+  };
+
+  const uploadLogo = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const max = 200;
+        const scale = max / Math.max(img.width, img.height);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        setConfig({ ...config, logo_data: canvas.toDataURL('image/png', 0.85) });
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const simpanPengaturan = async (e) => {
+    e.preventDefault();
+    const { error } = await supabase.from('pengaturan_pam').upsert({
+      id: 1,
+      logo_data: config.logo_data,
+      nama_pam: config.nama_pam,
+      alamat_pam: config.alamat_pam,
+      sop_pelanggan: config.sop_pelanggan,
+      tarif_per_meter: Number(config.tarif_per_meter) || 3000,
+      biaya_admin_default: Number(config.biaya_admin_default) || 10000
+    });
+    if (error) return alert('Gagal menyimpan: ' + error.message);
+    muatData();
+    alert('Pengaturan PAM & SOP tersimpan permanen!');
+  };
+
   const el = React.createElement;
   const renderLogo = (cls = 'w-14 h-14 mx-auto mb-2 object-contain') =>
     config.logo_data
@@ -488,5 +527,4 @@ export default function App() {
       )
     )
     );
-}
 }
