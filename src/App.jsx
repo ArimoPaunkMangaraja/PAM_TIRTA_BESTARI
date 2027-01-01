@@ -491,3 +491,14 @@ export default function App() {
           el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Ketetapan')
         ),
         el('div', { className: 'bg-red-50 p-4 rounded-xl border border-red-200 space-y-2 text-sm' },
+          el('h3', { className: 'font-bold text-red-800' }, 'Reset Catatan Pembukuan'),
+          el('p', { className: 'text-xs text-red-700' }, 'Gunakan fitur ini untuk menghapus data uji coba atau memulai pembukuan dari nol.'),
+          el('div', { className: 'flex flex-col sm:flex-row gap-2 pt-1' },
+            el('button', { type: 'button', onClick: () => resetPembukuan('keuangan'), className: 'bg-amber-600 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Kas, Tagihan & Honor Saja'),
+            el('button', { type: 'button', onClick: () => resetPembukuan('semua'), className: 'bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Semua (Termasuk Pelanggan)')
+          )
+        )
+      )
+    )
+  );
+}
