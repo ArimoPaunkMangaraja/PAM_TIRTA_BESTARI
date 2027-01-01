@@ -18,13 +18,13 @@ export default function App() {
     logo_data: '',
     nama_pam: 'PAM TIRTA BESTARI',
     alamat_pam: 'Dusun III Desa Gonting Malaha, Kec. Bandar Pulau 21275',
-    sop_pelanggan: '1. Pembayaran tagihan air dilakukan paling lambat tanggal 10 setiap bulan.\n2. Pelanggan wajib menjaga keutuhan meteran air di rumah masing-masing.',
-    tarif_per_meter: 3000,
-    biaya_admin_default: 10000
+    sop_pelanggan: '',
+    tarif_per_meter: '',
+    biaya_admin_default: ''
   });
 
   const [fPlg, setFPlg] = useState({ no_pelanggan: '', nama: '', alamat: 'Dusun III Desa Gonting Malaha', no_hp: '', meter_awal: 0, biaya_pasang_baru: 0, status_pasang: 'Lunas' });
-  const [fTgh, setFTgh] = useState({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: 0, meter_kini: 0, harga_per_meter: 3000, biaya_beban: 10000, biaya_tambahan: 0, ket_biaya_tambahan: '' });
+  const [fTgh, setFTgh] = useState({ pelanggan_id: '', bulan_tahun: 'Januari 2027', meter_lalu: '', meter_kini: '', harga_per_meter: '', biaya_beban: '', biaya_tambahan: '', ket_biaya_tambahan: '' });
   const [fPgl, setFPgl] = useState({ nama: '', jabatan: '', no_hp: '', pin_akses: '' });
   const [editPglId, setEditPglId] = useState(null);
   const [fHnr, setFHnr] = useState({ pengelola_id: '', bulan_tahun: 'Januari 2027', jenis_honor: 'Honor Tetap', nominal_honor: 0, keterangan: '' });
@@ -48,11 +48,18 @@ export default function App() {
     if (h.data) setHonor(h.data);
     if (k.data) setKas(k.data);
     if (cfg.data) {
-      setConfig(cfg.data);
+      const tarifSet = cfg.data.tarif_per_meter !== null && cfg.data.tarif_per_meter !== undefined ? cfg.data.tarif_per_meter : '';
+      const adminSet = cfg.data.biaya_admin_default !== null && cfg.data.biaya_admin_default !== undefined ? cfg.data.biaya_admin_default : '';
+      setConfig({
+        ...cfg.data,
+        sop_pelanggan: cfg.data.sop_pelanggan || '',
+        tarif_per_meter: tarifSet,
+        biaya_admin_default: adminSet
+      });
       setFTgh(prev => ({
         ...prev,
-        harga_per_meter: cfg.data.tarif_per_meter ?? 3000,
-        biaya_beban: cfg.data.biaya_admin_default ?? 10000
+        harga_per_meter: tarifSet,
+        biaya_beban: adminSet
       }));
     }
   }
@@ -92,17 +99,13 @@ export default function App() {
   };
 
   const pilihPlg = (id) => {
-    const p = pelanggan.find(x => x.id === id);
-    const riwayat = tagihan.filter(x => x.pelanggan_id === id);
-    const maxMeterTagihan = riwayat.length > 0 ? Math.max(...riwayat.map(x => Number(x.meter_kini) || 0)) : 0;
-    const m = riwayat.length > 0 ? maxMeterTagihan : (p ? Number(p.meter_awal) || 0 : 0);
     setFTgh({
       ...fTgh,
       pelanggan_id: id,
-      meter_lalu: m,
-      meter_kini: m,
-      harga_per_meter: Number(config.tarif_per_meter) || 3000,
-      biaya_beban: Number(config.biaya_admin_default) || 10000
+      meter_lalu: '',
+      meter_kini: '',
+      harga_per_meter: config.tarif_per_meter !== '' ? config.tarif_per_meter : '',
+      biaya_beban: config.biaya_admin_default !== '' ? config.biaya_admin_default : ''
     });
   };
 
@@ -142,11 +145,11 @@ export default function App() {
     setFTgh({
       pelanggan_id: '',
       bulan_tahun: 'Januari 2027',
-      meter_lalu: 0,
-      meter_kini: 0,
-      harga_per_meter: Number(config.tarif_per_meter) || 3000,
-      biaya_beban: Number(config.biaya_admin_default) || 10000,
-      biaya_tambahan: 0,
+      meter_lalu: '',
+      meter_kini: '',
+      harga_per_meter: config.tarif_per_meter !== '' ? config.tarif_per_meter : '',
+      biaya_beban: config.biaya_admin_default !== '' ? config.biaya_admin_default : '',
+      biaya_tambahan: '',
       ket_biaya_tambahan: ''
     });
     muatData();
@@ -218,48 +221,6 @@ export default function App() {
       await supabase.from('pelanggan').delete().neq('id', '00000000-0000-0000-0000-000000000000');
     }
     muatData();
-        alert('Catatan pembukuan berhasil direset bersih!');
-  };
-
-  const uploadLogo = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const max = 200;
-        const scale = max / Math.max(img.width, img.height);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        setConfig({ ...config, logo_data: canvas.toDataURL('image/png', 0.85) });
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const simpanPengaturan = async (e) => {
-    e.preventDefault();
-    const tarifBaru = Number(config.tarif_per_meter) || 0;
-    const adminBaru = Number(config.biaya_admin_default) || 0;
-    const { error } = await supabase.from('pengaturan_pam').upsert({
-      id: 1,
-      logo_data: config.logo_data,
-      nama_pam: config.nama_pam,
-      alamat_pam: config.alamat_pam,
-      sop_pelanggan: config.sop_pelanggan,
-      tarif_per_meter: tarifBaru,
-      biaya_admin_default: adminBaru
-    });
-    if (error) return alert('Gagal menyimpan: ' + error.message);
-    setFTgh(prev => ({ ...prev, harga_per_meter: tarifBaru, biaya_beban: adminBaru }));
-    muatData();
-    alert('Pengaturan PAM & SOP tersimpan permanen!');
-  };
-
   const el = React.createElement;
   const renderLogo = (cls = 'w-14 h-14 mx-auto mb-2 object-contain') =>
     config.logo_data
@@ -287,7 +248,7 @@ export default function App() {
   }
 
   if (struk) {
-    const hrgSatuanStruk = struk.harga_per_meter || config.tarif_per_meter || 3000;
+    const hrgSatuanStruk = struk.harga_per_meter || Number(config.tarif_per_meter) || 0;
     return el('div', { className: 'min-h-screen bg-slate-200 p-4 flex flex-col items-center' },
       el('div', { className: 'no-print mb-4 flex gap-2' },
         el('button', { onClick: () => window.print(), className: 'bg-sky-700 text-white px-4 py-2 rounded-lg text-sm' }, 'Cetak / Simpan PDF'),
@@ -343,7 +304,7 @@ export default function App() {
         el('div', { className: 'bg-white p-3 rounded-xl border' }, el('p', { className: 'text-xs text-slate-500' }, 'Pengeluaran'), el('p', { className: 'font-bold text-red-600 text-sm' }, rp(keluar))),
         el('div', { className: 'bg-white p-3 rounded-xl border' }, el('p', { className: 'text-xs text-slate-500' }, 'Saldo Kas'), el('p', { className: 'font-bold text-sky-700 text-sm' }, rp(masuk - keluar)))
       ),
-          tab === 'beranda' && el('div', { className: 'space-y-4' },
+      tab === 'beranda' && el('div', { className: 'space-y-4' },
         el('div', { className: 'bg-white p-5 rounded-xl border space-y-4' },
           el('div', { className: 'flex items-center gap-3 border-b pb-3' },
             config.logo_data ? el('img', { src: config.logo_data, className: 'w-12 h-12 object-contain' }) : null,
@@ -355,20 +316,20 @@ export default function App() {
           el('div', { className: 'grid grid-cols-2 gap-3' },
             el('div', { className: 'bg-sky-50 border border-sky-200 rounded-lg p-3' },
               el('p', { className: 'text-xs text-sky-700 font-medium' }, 'Tarif Pemakaian Air'),
-              el('p', { className: 'text-base font-bold text-sky-950' }, `${rp(config.tarif_per_meter)} / m³`)
+              el('p', { className: 'text-base font-bold text-sky-950' }, config.tarif_per_meter !== '' ? `${rp(config.tarif_per_meter)} / m³` : '-')
             ),
             el('div', { className: 'bg-emerald-50 border border-emerald-200 rounded-lg p-3' },
               el('p', { className: 'text-xs text-emerald-700 font-medium' }, 'Biaya Admin / Beban'),
-              el('p', { className: 'text-base font-bold text-emerald-950' }, `${rp(config.biaya_admin_default)} / bulan`)
+              el('p', { className: 'text-base font-bold text-emerald-950' }, config.biaya_admin_default !== '' ? `${rp(config.biaya_admin_default)} / bulan` : '-')
             )
           ),
           el('h3', { className: 'font-bold text-sm text-slate-800' }, 'SOP & Peraturan Pelanggan PAM'),
-          el('div', { className: 'bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed' }, config.sop_pelanggan || 'Belum ada SOP tertulis.')
+          el('div', { className: 'bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-line leading-relaxed min-h-[80px]' }, config.sop_pelanggan || '')
         ),
         role === 'admin' && el('form', { onSubmit: simpanPengaturan, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h3', { className: 'font-bold text-sky-800' }, 'Edit SOP & Ketentuan Pelanggan (Tampil di Beranda Warga)'),
-          el('textarea', { rows: 5, required: true, value: config.sop_pelanggan || '', onChange: e => setConfig({ ...config, sop_pelanggan: e.target.value }), className: 'border rounded p-2.5 w-full text-sm', placeholder: 'Tulis aturan dan SOP pelanggan di sini...' }),
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded-lg font-semibold text-xs' }, 'Simpan Perubahan SOP')
+          el('h3', { className: 'font-bold text-sky-800' }, 'Tetapkan SOP & Ketentuan Pelanggan (Tampil di Beranda)'),
+          el('textarea', { rows: 5, value: config.sop_pelanggan || '', onChange: e => setConfig({ ...config, sop_pelanggan: e.target.value }), className: 'border rounded p-2.5 w-full text-sm', placeholder: 'Tulis SOP & ketentuan pelanggan di sini...' }),
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white px-4 py-2 rounded-lg font-semibold text-xs' }, 'Simpan SOP')
         )
       ),
       tab === 'tagihan' && el('div', { className: 'bg-white p-4 rounded-xl border space-y-2' },
@@ -380,18 +341,18 @@ export default function App() {
       ),
       tab === 'meter' && el('div', { className: 'space-y-4' },
         el('form', { onSubmit: addTgh, className: 'no-print bg-white p-4 rounded-xl border space-y-2 text-sm' },
-          el('h2', { className: 'font-bold' }, 'Catat Meter & Hitung Tagihan Otomatis'),
-          el('select', { required: true, value: fTgh.pelanggan_id, onChange: e => pilihPlg(e.target.value), className: 'border rounded p-2 w-full' }, el('option', { value: '' }, '-- Pilih Pelanggan (Meter Terakhir Terisi Otomatis) --'), pelanggan.map(p => el('option', { key: p.id, value: p.id }, `${p.no_pelanggan} - ${p.nama}`))),
+          el('h2', { className: 'font-bold' }, 'Catat Meter & Hitung Tagihan'),
+          el('select', { required: true, value: fTgh.pelanggan_id, onChange: e => pilihPlg(e.target.value), className: 'border rounded p-2 w-full' }, el('option', { value: '' }, '-- Pilih Pelanggan --'), pelanggan.map(p => el('option', { key: p.id, value: p.id }, `${p.no_pelanggan} - ${p.nama}`))),
           el('input', { placeholder: 'Periode (Januari 2027)', required: true, value: fTgh.bulan_tahun, onChange: e => setFTgh({ ...fTgh, bulan_tahun: e.target.value }), className: 'border rounded p-2 w-full' }),
           el('div', { className: 'grid grid-cols-2 gap-2' },
-            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Terakhir (Otomatis)'), el('input', { type: 'number', required: true, value: fTgh.meter_lalu, onChange: e => setFTgh({ ...fTgh, meter_lalu: e.target.value }), className: 'border rounded p-2 w-full bg-slate-50 font-semibold' })),
-            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Bulan Ini'), el('input', { type: 'number', required: true, value: fTgh.meter_kini, onChange: e => setFTgh({ ...fTgh, meter_kini: e.target.value }), className: 'border rounded p-2 w-full' }))
+            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Terakhir'), el('input', { type: 'number', placeholder: 'Isi manual', required: true, value: fTgh.meter_lalu, onChange: e => setFTgh({ ...fTgh, meter_lalu: e.target.value }), className: 'border rounded p-2 w-full' })),
+            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Meter Bulan Ini'), el('input', { type: 'number', placeholder: 'Isi manual', required: true, value: fTgh.meter_kini, onChange: e => setFTgh({ ...fTgh, meter_kini: e.target.value }), className: 'border rounded p-2 w-full' }))
           ),
           el('div', { className: 'grid grid-cols-2 gap-2' },
-            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Harga per Meter (Rp)'), el('input', { type: 'number', required: true, value: fTgh.harga_per_meter, onChange: e => setFTgh({ ...fTgh, harga_per_meter: e.target.value }), className: 'border rounded p-2 w-full' })),
-            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Biaya Admin / Beban (Rp)'), el('input', { type: 'number', required: true, value: fTgh.biaya_beban, onChange: e => setFTgh({ ...fTgh, biaya_beban: e.target.value }), className: 'border rounded p-2 w-full' }))
+            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Harga per Meter (Rp)'), el('input', { type: 'number', placeholder: 'Isi tarif / m³', required: true, value: fTgh.harga_per_meter, onChange: e => setFTgh({ ...fTgh, harga_per_meter: e.target.value }), className: 'border rounded p-2 w-full' })),
+            el('div', null, el('label', { className: 'text-xs text-slate-500' }, 'Biaya Admin / Beban (Rp)'), el('input', { type: 'number', placeholder: 'Isi biaya admin', required: true, value: fTgh.biaya_beban, onChange: e => setFTgh({ ...fTgh, biaya_beban: e.target.value }), className: 'border rounded p-2 w-full' }))
           ),
-          el('input', { type: 'number', placeholder: 'Biaya Tambahan Rp (Opsional)', value: fTgh.biaya_tambahan || '', onChange: e => setFTgh({ ...fTgh, biaya_tambahan: e.target.value }), className: 'border rounded p-2 w-full' }),
+          el('input', { type: 'number', placeholder: 'Biaya Tambahan Rp (Opsional)', value: fTgh.biaya_tambahan, onChange: e => setFTgh({ ...fTgh, biaya_tambahan: e.target.value }), className: 'border rounded p-2 w-full' }),
           el('input', { placeholder: 'Keterangan biaya tambahan', value: fTgh.ket_biaya_tambahan, onChange: e => setFTgh({ ...fTgh, ket_biaya_tambahan: e.target.value }), className: 'border rounded p-2 w-full' }),
           el('div', { className: 'bg-sky-50 p-2.5 rounded-lg flex justify-between items-center text-xs font-bold text-sky-900' },
             el('span', null, `Pemakaian: ${pakaiPreview} m³`),
@@ -402,7 +363,7 @@ export default function App() {
         el('div', { className: 'bg-white p-4 rounded-xl border space-y-2 text-sm' },
           el('h2', { className: 'font-bold' }, 'Daftar Tagihan'),
           tagihan.map(t => el('div', { key: t.id, className: 'border-b py-2 flex justify-between items-center' },
-            el('div', null, el('p', { className: 'font-bold' }, `${t.pelanggan?.no_pelanggan} - ${t.pelanggan?.nama} (${t.bulan_tahun})`), el('p', { className: 'text-xs text-slate-500' }, `Meter ${t.meter_lalu}→${t.meter_kini} (${t.pemakaian} m³ × ${rp(t.harga_per_meter || 3000)}) + Admin ${rp(t.biaya_beban)}`)),
+            el('div', null, el('p', { className: 'font-bold' }, `${t.pelanggan?.no_pelanggan} - ${t.pelanggan?.nama} (${t.bulan_tahun})`), el('p', { className: 'text-xs text-slate-500' }, `Meter ${t.meter_lalu}→${t.meter_kini} (${t.pemakaian} m³ × ${rp(t.harga_per_meter || 0)}) + Admin ${rp(t.biaya_beban)}`)),
             el('div', { className: 'flex items-center gap-2' },
               el('span', { className: 'font-bold' }, `${rp(t.total_tagihan)} (${t.status_bayar})`),
               t.status_bayar !== 'Lunas' && el('button', { onClick: () => lunasi(t), className: 'bg-emerald-600 text-white px-2 py-1 rounded text-xs' }, 'Lunasi'),
@@ -503,7 +464,7 @@ export default function App() {
       ),
       tab === 'pengaturan' && role === 'admin' && el('div', { className: 'space-y-6 max-w-lg mx-auto' },
         el('form', { onSubmit: simpanPengaturan, className: 'bg-white p-4 rounded-xl border space-y-3 text-sm' },
-          el('h2', { className: 'font-bold text-base' }, 'Pengaturan Logo, Nama, Alamat & Tarif PAM'),
+          el('h2', { className: 'font-bold text-base' }, 'Pengaturan Logo, Nama, Alamat & Ketetapan Tarif'),
           renderLogo('w-20 h-20 mx-auto object-contain border rounded p-1'),
           el('div', null,
             el('label', { className: 'block text-xs font-semibold mb-1' }, 'Ganti Logo PAM (PNG/JPG)'),
@@ -519,25 +480,14 @@ export default function App() {
           ),
           el('div', { className: 'grid grid-cols-2 gap-2' },
             el('div', null,
-              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Harga Standar per m³ (Rp)'),
-              el('input', { type: 'number', required: true, value: config.tarif_per_meter, onChange: e => setConfig({ ...config, tarif_per_meter: e.target.value }), className: 'border rounded p-2 w-full' })
+              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Tetapkan Tarif / m³ (Rp)'),
+              el('input', { type: 'number', placeholder: 'Kosong', value: config.tarif_per_meter, onChange: e => setConfig({ ...config, tarif_per_meter: e.target.value }), className: 'border rounded p-2 w-full' })
             ),
             el('div', null,
-              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Biaya Admin / Beban (Rp)'),
-              el('input', { type: 'number', required: true, value: config.biaya_admin_default, onChange: e => setConfig({ ...config, biaya_admin_default: e.target.value }), className: 'border rounded p-2 w-full' })
+              el('label', { className: 'block text-xs font-semibold mb-1' }, 'Tetapkan Biaya Admin (Rp)'),
+              el('input', { type: 'number', placeholder: 'Kosong', value: config.biaya_admin_default, onChange: e => setConfig({ ...config, biaya_admin_default: e.target.value }), className: 'border rounded p-2 w-full' })
             )
           ),
-          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Pengaturan')
+          el('button', { type: 'submit', className: 'bg-sky-700 text-white py-2.5 rounded-lg w-full font-semibold' }, 'Simpan Ketetapan')
         ),
         el('div', { className: 'bg-red-50 p-4 rounded-xl border border-red-200 space-y-2 text-sm' },
-          el('h3', { className: 'font-bold text-red-800' }, 'Reset Catatan Pembukuan'),
-          el('p', { className: 'text-xs text-red-700' }, 'Gunakan fitur ini untuk menghapus data uji coba atau memulai pembukuan dari nol.'),
-          el('div', { className: 'flex flex-col sm:flex-row gap-2 pt-1' },
-            el('button', { type: 'button', onClick: () => resetPembukuan('keuangan'), className: 'bg-amber-600 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Kas, Tagihan & Honor Saja'),
-            el('button', { type: 'button', onClick: () => resetPembukuan('semua'), className: 'bg-red-700 text-white px-3 py-2 rounded-lg text-xs font-semibold flex-1' }, 'Reset Semua (Termasuk Pelanggan)')
-          )
-        )
-      )
-    )
-    );
-}
